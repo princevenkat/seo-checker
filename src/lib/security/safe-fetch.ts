@@ -61,8 +61,15 @@ function requestWithPinnedIp(
             "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
           "Accept-Encoding": "identity",
         },
-        lookup: (_hostname, _opts, cb) => {
-          cb(null, pinned.address, pinned.family);
+        lookup: (_hostname, opts, cb) => {
+          if (opts && (opts as { all?: boolean }).all) {
+            (cb as unknown as (
+              err: NodeJS.ErrnoException | null,
+              addresses: { address: string; family: number }[]
+            ) => void)(null, [{ address: pinned.address, family: pinned.family }]);
+          } else {
+            cb(null, pinned.address, pinned.family);
+          }
         },
       },
       (res) => {
