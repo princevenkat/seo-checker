@@ -68,7 +68,7 @@ export function Navbar({ theme = "dark" }: NavbarProps) {
                 : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
             )}
           >
-            Admin Preview
+            Admin
           </Link>
           <Link href="/#scanner">
             <Button size="sm" variant="primary">

@@ -2,85 +2,76 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { z } from "zod";
-import { CheckCircle2, MessageSquare, Send, ShieldCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  MessageSquare,
+  Send,
+  ShieldCheck,
+  AlertCircle,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { DemoBanner } from "@/components/demo-banner";
-import { normalizeUrlInput } from "@/lib/utils";
+import {
+  leadSubmitSchema,
+  REQUESTED_SERVICES,
+} from "@/lib/validation/schemas";
 
-const SERVICES = [
-  "Website redesign",
-  "Website development",
-  "SEO optimization",
-  "Website speed optimization",
-  "Mobile responsiveness",
-  "Website maintenance",
-  "Other",
-] as const;
+type FieldErrors = Partial<Record<keyof typeof INITIAL_FORM, string>>;
 
-const contactSchema = z.object({
-  fullName: z.string().trim().min(2, "Please enter your full name."),
-  businessName: z.string().trim().min(2, "Please enter your business name."),
-  websiteUrl: z
-    .string()
-    .trim()
-    .refine((val) => {
-      try {
-        const u = new URL(normalizeUrlInput(val));
-        return u.hostname.includes(".");
-      } catch {
-        return false;
-      }
-    }, "Please enter a valid website URL (e.g., https://yourwebsite.com)."),
-  email: z.string().trim().email("Please enter a valid email address."),
-  whatsappNumber: z
-    .string()
-    .trim()
-    .min(7, "Please enter a valid WhatsApp number with country code."),
-  requiredService: z.enum(SERVICES),
-  message: z
-    .string()
-    .trim()
-    .min(10, "Please share a short note about your goals (at least 10 characters)."),
-});
-
-type FieldErrors = Partial<Record<keyof z.infer<typeof contactSchema>, string>>;
+const INITIAL_FORM = {
+  fullName: "",
+  businessName: "",
+  websiteUrl: "",
+  email: "",
+  whatsappNumber: "",
+  requiredService: "Website speed optimization" as (typeof REQUESTED_SERVICES)[number],
+  message: "",
+};
 
 export function ContactFormClient() {
   const searchParams = useSearchParams();
   const initialUrl = searchParams.get("url") || "";
   const initialServiceParam = searchParams.get("service") || "";
+  const auditReportId = searchParams.get("auditId") || null;
   const isWhatsappChannel = searchParams.get("channel") === "whatsapp";
+
   const matchedService =
-    SERVICES.find(
+    REQUESTED_SERVICES.find(
       (s) => s.toLowerCase() === initialServiceParam.toLowerCase()
     ) ?? "Website speed optimization";
 
   const [form, setForm] = React.useState({
-    fullName: "",
-    businessName: "",
+    ...INITIAL_FORM,
     websiteUrl: initialUrl,
-    email: "",
-    whatsappNumber: "",
     requiredService: matchedService,
-    message: "",
   });
 
   const [errors, setErrors] = React.useState<FieldErrors>({});
-  const [submittedDemo, setSubmittedDemo] = React.useState(false);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [submittedId, setSubmittedId] = React.useState<string | null>(null);
 
-  function updateField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+  function updateField<K extends keyof typeof form>(
+    key: K,
+    value: (typeof form)[K]
+  ) {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) {
       setErrors((prev) => ({ ...prev, [key]: undefined }));
     }
+    if (serverError) setServerError(null);
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = contactSchema.safeParse(form);
+    setServerError(null);
+
+    const parsed = leadSubmitSchema.safeParse({
+      ...form,
+      auditReportId,
+    });
+
     if (!parsed.success) {
       const nextErrors: FieldErrors = {};
       for (const issue of parsed.error.issues) {
@@ -94,16 +85,52 @@ export function ContactFormClient() {
     }
 
     setErrors({});
-    setSubmittedDemo(true);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          auditReportId,
+        }),
+      });
+
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        leadId?: string;
+        error?: string;
+        issues?: { field: string; message: string }[];
+      };
+
+      if (!res.ok) {
+        if (payload.issues?.length) {
+          const apiErrors: FieldErrors = {};
+          for (const issue of payload.issues) {
+            const key = issue.field as keyof FieldErrors;
+            if (!apiErrors[key]) apiErrors[key] = issue.message;
+          }
+          setErrors(apiErrors);
+        }
+        setServerError(
+          payload.error || "Unable to submit your request. Please try again."
+        );
+        return;
+      }
+
+      setSubmittedId(payload.leadId ?? "submitted");
+    } catch {
+      setServerError(
+        "Network error while submitting your request. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 space-y-8">
-      <DemoBanner
-        theme="light"
-        message="Frontend Form Validation Preview (M1): Submitting this form validates your input locally without sending data to a backend. Live Supabase lead capture connects in M6."
-      />
-
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-3">
@@ -130,46 +157,76 @@ export function ContactFormClient() {
             <ul className="space-y-3 text-xs sm:text-sm text-slate-600">
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600 mt-0.5" />
-                <span>Manual review of your speed, SEO, and conversion bottlenecks.</span>
+                <span>
+                  Manual review of your speed, SEO, and conversion bottlenecks.
+                </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600 mt-0.5" />
-                <span>Clear action roadmap with timeline and transparent scope.</span>
+                <span>
+                  Clear action roadmap with timeline and transparent scope.
+                </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-violet-600 mt-0.5" />
-                <span>Zero obligation—keep our recommendations even if you build in-house.</span>
+                <span>
+                  Zero obligation—keep our recommendations even if you build
+                  in-house.
+                </span>
               </li>
             </ul>
           </Card>
         </div>
 
         <Card className="lg:col-span-7 p-6 sm:p-8">
-          {submittedDemo ? (
+          {submittedId ? (
             <div className="py-10 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <h2 className="text-xl font-bold text-slate-900">
-                Form Validated (Demo Preview Only)
+                Consultation Request Received
               </h2>
               <p className="mx-auto max-w-md text-sm text-slate-600">
-                Thank you, <span className="font-semibold">{form.fullName}</span>.
-                Your enquiry details passed client-side validation. Because M1 is
-                frontend-only, no data was sent to a server or database.
+                Thank you,{" "}
+                <span className="font-semibold">{form.fullName}</span>. Your
+                enquiry for{" "}
+                <span className="font-semibold">{form.businessName}</span> has
+                been saved. Our team will reach out via email or WhatsApp
+                shortly.
               </p>
               <Button
                 variant="outlineLight"
-                onClick={() => setSubmittedDemo(false)}
+                onClick={() => {
+                  setSubmittedId(null);
+                  setForm({
+                    ...INITIAL_FORM,
+                    websiteUrl: initialUrl,
+                    requiredService: matchedService,
+                  });
+                }}
               >
-                Edit Demo Enquiry
+                Submit Another Enquiry
               </Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-5">
+              {serverError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs sm:text-sm text-rose-700"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{serverError}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="fullName" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="fullName"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     Full Name *
                   </label>
                   <Input
@@ -177,6 +234,7 @@ export function ContactFormClient() {
                     placeholder="Alex Morgan"
                     value={form.fullName}
                     onChange={(e) => updateField("fullName", e.target.value)}
+                    disabled={submitting}
                   />
                   {errors.fullName && (
                     <p className="text-xs text-rose-600">{errors.fullName}</p>
@@ -184,24 +242,35 @@ export function ContactFormClient() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="businessName" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="businessName"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     Business Name *
                   </label>
                   <Input
                     id="businessName"
                     placeholder="Morgan Studio LLC"
                     value={form.businessName}
-                    onChange={(e) => updateField("businessName", e.target.value)}
+                    onChange={(e) =>
+                      updateField("businessName", e.target.value)
+                    }
+                    disabled={submitting}
                   />
                   {errors.businessName && (
-                    <p className="text-xs text-rose-600">{errors.businessName}</p>
+                    <p className="text-xs text-rose-600">
+                      {errors.businessName}
+                    </p>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="websiteUrl" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="websiteUrl"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     Website URL *
                   </label>
                   <Input
@@ -210,6 +279,7 @@ export function ContactFormClient() {
                     placeholder="https://yourwebsite.com"
                     value={form.websiteUrl}
                     onChange={(e) => updateField("websiteUrl", e.target.value)}
+                    disabled={submitting}
                   />
                   {errors.websiteUrl && (
                     <p className="text-xs text-rose-600">{errors.websiteUrl}</p>
@@ -217,7 +287,10 @@ export function ContactFormClient() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="email" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="email"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     Email Address *
                   </label>
                   <Input
@@ -226,6 +299,7 @@ export function ContactFormClient() {
                     placeholder="alex@company.com"
                     value={form.email}
                     onChange={(e) => updateField("email", e.target.value)}
+                    disabled={submitting}
                   />
                   {errors.email && (
                     <p className="text-xs text-rose-600">{errors.email}</p>
@@ -235,7 +309,10 @@ export function ContactFormClient() {
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label htmlFor="whatsappNumber" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="whatsappNumber"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     WhatsApp Number *
                   </label>
                   <Input
@@ -243,15 +320,23 @@ export function ContactFormClient() {
                     type="tel"
                     placeholder="+1 555 010 9988"
                     value={form.whatsappNumber}
-                    onChange={(e) => updateField("whatsappNumber", e.target.value)}
+                    onChange={(e) =>
+                      updateField("whatsappNumber", e.target.value)
+                    }
+                    disabled={submitting}
                   />
                   {errors.whatsappNumber && (
-                    <p className="text-xs text-rose-600">{errors.whatsappNumber}</p>
+                    <p className="text-xs text-rose-600">
+                      {errors.whatsappNumber}
+                    </p>
                   )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="requiredService" className="text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="requiredService"
+                    className="text-xs font-semibold text-slate-700"
+                  >
                     Required Service *
                   </label>
                   <select
@@ -260,12 +345,13 @@ export function ContactFormClient() {
                     onChange={(e) =>
                       updateField(
                         "requiredService",
-                        e.target.value as (typeof SERVICES)[number]
+                        e.target.value as (typeof REQUESTED_SERVICES)[number]
                       )
                     }
+                    disabled={submitting}
                     className="flex h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                   >
-                    {SERVICES.map((service) => (
+                    {REQUESTED_SERVICES.map((service) => (
                       <option key={service} value={service}>
                         {service}
                       </option>
@@ -275,7 +361,10 @@ export function ContactFormClient() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="message" className="text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="message"
+                  className="text-xs font-semibold text-slate-700"
+                >
                   Project Details / Message *
                 </label>
                 <Textarea
@@ -283,15 +372,22 @@ export function ContactFormClient() {
                   placeholder="Tell us what issues you'd like to fix or what results you're aiming for..."
                   value={form.message}
                   onChange={(e) => updateField("message", e.target.value)}
+                  disabled={submitting}
                 />
                 {errors.message && (
                   <p className="text-xs text-rose-600">{errors.message}</p>
                 )}
               </div>
 
-              <Button type="submit" variant="primary" size="lg" className="w-full">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full"
+                disabled={submitting}
+              >
                 <Send className="h-4 w-4" />
-                Request Free Consultation (Demo)
+                {submitting ? "Submitting Request..." : "Request Free Consultation"}
               </Button>
             </form>
           )}
