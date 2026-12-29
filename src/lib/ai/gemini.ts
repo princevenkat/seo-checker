@@ -114,7 +114,7 @@ export async function generateRecommendationsWithGemini(params: {
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(
           () => reject(new GeminiGenerationError("Gemini request timed out.", 504)),
-          25_000
+          45_000
         )
       );
 

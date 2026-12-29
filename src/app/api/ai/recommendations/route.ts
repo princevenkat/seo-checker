@@ -6,6 +6,8 @@ import {
 } from "@/lib/security/rate-limit";
 import { getOrGenerateAiRecommendations } from "@/lib/ai/service";
 
+export const maxDuration = 60;
+
 const requestSchema = z.object({
   reportId: z.string().uuid("Invalid reportId UUID."),
 });

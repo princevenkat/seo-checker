@@ -10,6 +10,8 @@ import { normalizeAndValidateUrl, SsrfError } from "@/lib/security/ssrf";
 import { PageSpeedConfigError } from "@/lib/audit/pagespeed";
 import { runWebsiteScan } from "@/lib/audit/orchestrator";
 
+export const maxDuration = 60;
+
 const scanRequestSchema = z.object({
   url: z.string().trim().min(3, "Please enter a website URL.").max(2048),
 });
