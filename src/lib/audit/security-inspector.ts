@@ -18,7 +18,7 @@ export async function runSecurityAudit(params: {
       const httpUrl = `http://${parsedUrl.hostname}${parsedUrl.pathname}`;
       const res = await safeFetch(httpUrl, {
         method: "HEAD",
-        timeoutMs: 5000,
+        timeoutMs: 2500,
         maxRedirects: 3,
       });
       httpRedirectsToHttps = res.finalUrl.startsWith("https://");

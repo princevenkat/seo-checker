@@ -349,19 +349,43 @@ export async function runHtmlAudit(params: {
   const brokenInternalLinks: string[] = [];
 
   if (!skipNetworkSubchecks) {
-    // robots.txt
-    let sitemapFromRobots: string | null = null;
-    try {
-      const robotsRes = await safeFetch(`${origin}/robots.txt`, {
-        timeoutMs: 4000,
+    // Sample up to 3 unique same-origin internal links in parallel with robots/sitemap
+    const internalLinks = new Set<string>();
+    $("a[href]").each((_, el) => {
+      if (internalLinks.size >= 3) return;
+      const href = $(el).attr("href")?.trim();
+      if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+      try {
+        const resolved = new URL(href, finalUrl);
+        if (resolved.origin === origin && resolved.toString() !== finalUrl) {
+          internalLinks.add(resolved.toString());
+        }
+      } catch {
+        // Ignore malformed href
+      }
+    });
+
+    const [robotsSettled, sitemapSettled, ...linkResults] = await Promise.allSettled([
+      safeFetch(`${origin}/robots.txt`, {
+        timeoutMs: 2500,
         maxBytes: 256 * 1024,
-      });
-      robotsTxtPresent = robotsRes.status >= 200 && robotsRes.status < 300;
-      const match = robotsRes.body.match(/^sitemap:\s*(.+)$/im);
-      if (match?.[1]) sitemapFromRobots = match[1].trim();
-    } catch {
-      robotsTxtPresent = false;
-    }
+      }),
+      safeFetch(`${origin}/sitemap.xml`, {
+        method: "HEAD",
+        timeoutMs: 2500,
+      }),
+      ...[...internalLinks].map((link) =>
+        safeFetch(link, { method: "HEAD", timeoutMs: 2500 }).then((res) => ({
+          link,
+          status: res.status,
+        }))
+      ),
+    ]);
+
+    robotsTxtPresent =
+      robotsSettled.status === "fulfilled" &&
+      robotsSettled.value.status >= 200 &&
+      robotsSettled.value.status < 300;
 
     if (!robotsTxtPresent) {
       seoScore -= 4;
@@ -379,17 +403,11 @@ export async function runHtmlAudit(params: {
       });
     }
 
-    // sitemap.xml
-    const sitemapUrl = sitemapFromRobots || `${origin}/sitemap.xml`;
-    try {
-      const smRes = await safeFetch(sitemapUrl, {
-        method: "HEAD",
-        timeoutMs: 4000,
-      });
-      sitemapPresent = smRes.status >= 200 && smRes.status < 300;
-    } catch {
-      sitemapPresent = false;
-    }
+    const sitemapUrl = `${origin}/sitemap.xml`;
+    sitemapPresent =
+      sitemapSettled.status === "fulfilled" &&
+      sitemapSettled.value.status >= 200 &&
+      sitemapSettled.value.status < 300;
 
     if (!sitemapPresent) {
       seoScore -= 4;
@@ -407,31 +425,10 @@ export async function runHtmlAudit(params: {
       });
     }
 
-    // Sample up to 5 unique same-origin internal links
-    const internalLinks = new Set<string>();
-    $("a[href]").each((_, el) => {
-      if (internalLinks.size >= 5) return;
-      const href = $(el).attr("href")?.trim();
-      if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
-      try {
-        const resolved = new URL(href, finalUrl);
-        if (resolved.origin === origin && resolved.toString() !== finalUrl) {
-          internalLinks.add(resolved.toString());
-        }
-      } catch {
-        // Ignore malformed href
-      }
-    });
-
-    for (const link of internalLinks) {
+    for (const lr of linkResults) {
       internalLinksChecked += 1;
-      try {
-        const res = await safeFetch(link, { method: "HEAD", timeoutMs: 4000 });
-        if (res.status >= 400) {
-          brokenInternalLinks.push(`${link} (HTTP ${res.status})`);
-        }
-      } catch {
-        // Do not mark timeout/blocked as confirmed 404
+      if (lr.status === "fulfilled" && lr.value.status >= 400) {
+        brokenInternalLinks.push(`${lr.value.link} (HTTP ${lr.value.status})`);
       }
     }
 

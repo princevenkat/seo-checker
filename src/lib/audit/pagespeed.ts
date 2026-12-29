@@ -193,12 +193,12 @@ async function fetchPsiStrategy(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const res = await fetchFn(requestUrl, {
-        signal: AbortSignal.timeout(35_000),
+        signal: AbortSignal.timeout(20_000),
       });
 
       if (res.status === 429) {
         if (attempt === 0) {
-          await new Promise((r) => setTimeout(r, 1500));
+          await new Promise((r) => setTimeout(r, 1200));
           continue;
         }
         return {
@@ -236,7 +236,6 @@ async function fetchPsiStrategy(
         quotaExceeded: false,
       };
     } catch (err) {
-      if (attempt === 0) continue;
       return {
         result: emptyStrategy(
           strategy,
