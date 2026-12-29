@@ -103,6 +103,7 @@ export async function generateRecommendationsWithGemini(params: {
         generation_config: {
           temperature: 0.2,
           max_output_tokens: 8192,
+          thinking_level: "minimal",
         },
         response_format: {
           type: "text",
