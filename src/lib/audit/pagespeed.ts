@@ -193,7 +193,7 @@ async function fetchPsiStrategy(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const res = await fetchFn(requestUrl, {
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(35_000),
       });
 
       if (res.status === 429) {
