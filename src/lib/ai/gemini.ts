@@ -174,8 +174,10 @@ export async function generateRecommendationsWithGemini(params: {
       const msg = err instanceof Error ? err.message : String(err);
       const isRetryable =
         msg.includes("429") ||
+        msg.includes("503") ||
         msg.toLowerCase().includes("quota") ||
-        msg.toLowerCase().includes("rate");
+        msg.toLowerCase().includes("rate") ||
+        msg.toLowerCase().includes("unavailable");
 
       if (attempt === 0 && isRetryable) {
         await new Promise((r) => setTimeout(r, 1500));

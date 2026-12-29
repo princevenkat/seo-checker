@@ -20,6 +20,8 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Printer,
+  CheckCircle2,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +85,49 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [showAllIssues, setShowAllIssues] = React.useState(false);
-  const [pdfNotice, setPdfNotice] = React.useState(false);
+  const [pdfLoading, setPdfLoading] = React.useState(false);
+  const [pdfMessage, setPdfMessage] = React.useState<string | null>(null);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
+
+  async function handleDownloadPdf() {
+    if (!report) return;
+    setPdfLoading(true);
+    setPdfMessage(null);
+    setPdfError(null);
+    try {
+      const res = await fetch(`/api/reports/${report.id}/pdf`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        throw new Error(errJson.error || "Unable to generate PDF report.");
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match?.[1] || `sitecheck-audit-${report.id}.pdf`;
+
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+
+      setPdfMessage("PDF audit report downloaded.");
+    } catch (err) {
+      setPdfError(
+        err instanceof Error ? err.message : "Failed to download PDF report."
+      );
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   React.useEffect(() => {
     let active = true;
@@ -214,14 +258,32 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 print:hidden">
             <Button
               variant="outlineLight"
               size="md"
-              onClick={() => setPdfNotice(true)}
+              onClick={handleDownloadPdf}
+              disabled={pdfLoading}
             >
-              <Download className="h-4 w-4" />
-              Download Report
+              {pdfLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Generating PDF...
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  Download PDF
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outlineLight"
+              size="md"
+              onClick={() => window.print()}
+            >
+              <Printer className="h-4 w-4" />
+              Print
             </Button>
             <Link href={`/analyzing?url=${encodeURIComponent(scannedUrl)}`}>
               <Button variant="outlineLight" size="md">
@@ -240,16 +302,38 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
           </div>
         </div>
 
-        {pdfNotice && (
+        {pdfMessage && (
           <div
             role="status"
-            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm text-slate-700"
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm text-emerald-800 print:hidden"
           >
-            <span>PDF report export unlocks in M8.</span>
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {pdfMessage}
+            </span>
             <button
               type="button"
-              onClick={() => setPdfNotice(false)}
-              className="text-xs font-semibold text-violet-600 cursor-pointer"
+              onClick={() => setPdfMessage(null)}
+              className="text-xs font-semibold text-emerald-700 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {pdfError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs sm:text-sm text-rose-700 print:hidden"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {pdfError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPdfError(null)}
+              className="text-xs font-semibold text-rose-700 cursor-pointer"
             >
               Dismiss
             </button>

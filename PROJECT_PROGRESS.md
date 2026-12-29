@@ -1,7 +1,7 @@
 # SiteCheck AI — Project Progress Tracker
 
-**Current Phase**: M4 — Gemini AI Recommendations Engine (**Code Complete — Pending `005_m4_ai_columns.sql` & Live Verification**)  
-**Next Milestone**: Apply `005_m4_ai_columns.sql` → M8 PDF Reports & M9 Final Hardening
+**Current Phase**: M5 — Professional PDF Audit Reports (**Completed & Live Verified**)  
+**Next Milestone**: M9 — Final Security Hardening & Deployment Audit
 
 ---
 
@@ -12,24 +12,23 @@
 | **M0** | Architecture, Documentation & Env Scaffolding | **Completed** | Docs & `.env.example` created |
 | **M1** | Project Setup & Public Landing Page + 5 Frontend Routes | **Completed** | `typecheck`, `lint`, `next build` passed |
 | **M2** | Supabase Integration & Database | **Completed** | Live DB, RLS, Auth, Leads, Settings & `next build` passed |
-| **M3** | Website Scanning Engine (SSRF-Safe) | **Completed** | 14 Vitest tests, `typecheck`, `lint`, `next build` passed |
-| **M4** | Gemini AI Recommendations Engine | **Code Complete (Pending `005` Migration)** | 21 Vitest tests, `typecheck`, `lint`, `next build` passed |
-| **M5–M7** | Report UI, Lead Capture & Admin Console | **Completed** | Integrated in M2–M4 |
-| **M8** | PDF Reports & SaaS Readiness | Pending | PDF export, SaaS schema types |
-| **M9** | Security Hardening, Testing & Deployment | Pending | Full test suite, bundle audit |
+| **M3** | Website Scanning Engine (SSRF-Safe) | **Completed** | Live scan (`https://example.com`), 14 Vitest tests, `next build` passed |
+| **M4** | Gemini AI Recommendations Engine | **Completed** | Live scan-to-Gemini E2E verified, 21 Vitest tests, `next build` passed |
+| **M5** | Professional PDF Audit Reports | **Completed & Live Verified** | Real PDF generated for `0673fd96-51d5-4f36-8c6c-051167462c3d`, 24 Vitest tests, `next build` passed |
+| **M6–M7** | Report UI, Lead Capture & Admin Console | **Completed** | Integrated & verified |
+| **M9** | Final Security Hardening & Deployment Audit | Pending | Full security & bundle audit |
 
 ---
 
-## Completed Work (M4)
-- **Gemini AI Engine (`@google/genai`, `gemini-helium`)**:
-  - [src/lib/ai/schemas.ts](./src/lib/ai/schemas.ts), [src/lib/ai/prompt.ts](./src/lib/ai/prompt.ts), [src/lib/ai/gemini.ts](./src/lib/ai/gemini.ts), [src/lib/ai/service.ts](./src/lib/ai/service.ts).
-  - Prompt-injection fencing (`<UNTRUSTED_AUDIT_FINDINGS_JSON>`), strict Zod validation, `related_issue_id` grounding check, token tracking, caching by `(reportId, promptVersion)`, and `429`/timeout handling.
-- **SQL Migration**: [005_m4_ai_columns.sql](./supabase/migrations/005_m4_ai_columns.sql).
-- **AI API Endpoints**: `POST /api/ai/recommendations`, `GET /api/ai/recommendations/[reportId]`, `POST /api/ai/recommendations/[reportId]/regenerate` (admin-only).
-- **Frontend & Admin Integration**:
-  - [src/components/report/ai-recommendations-section.tsx](./src/components/report/ai-recommendations-section.tsx) integrated into `/report/[id]` with AI Summary, Priority Recommendation Cards, 3-phase Roadmap, and Professional Services + WhatsApp CTA.
-  - [src/components/admin/admin-dashboard-client.tsx](./src/components/admin/admin-dashboard-client.tsx) updated with Gemini model selector, daily AI limit, daily usage, total generated, failed runs, token count, and prompt version.
-- **Documentation**: [GEMINI_INTEGRATION.md](./GEMINI_INTEGRATION.md), [AI_PROMPT_DESIGN.md](./AI_PROMPT_DESIGN.md), [AI_RECOMMENDATION_SCHEMA.md](./AI_RECOMMENDATION_SCHEMA.md), [AI_USAGE_AND_COST.md](./AI_USAGE_AND_COST.md), [AI_SECURITY.md](./AI_SECURITY.md).
+## Completed Work (M5)
+- **Server-Side PDF Generator**: [src/lib/pdf/generator.ts](./src/lib/pdf/generator.ts) (`pdfkit`, `serverExternalPackages: ["pdfkit"]` in [next.config.ts](./next.config.ts)).
+  - Multi-page branded layout: Cover, Executive Summary, Performance Analysis, SEO Analysis, Mobile Experience, Security Analysis, User Experience & Heuristics, Top 5 Critical Issues, Gemini AI Recommendations & 3-Phase Roadmap, and Appendix of remaining issues with running header/footer & `Page X of Y` numbering.
+  - Configured company branding from `site_settings` (`company_email`, `whatsapp_number`) with safe WinAnsi/Unicode sanitization.
+- **PDF API Endpoint**: `GET /api/reports/[reportId]/pdf` ([route.ts](./src/app/api/reports/[reportId]/pdf/route.ts)) with UUID validation, per-IP rate limiting, and `application/pdf` attachment headers.
+- **Report UI Controls**: Wired **Download PDF** (loading, success, error states) and **Print** (`window.print()`) on `/report/[id]` ([live-report-client.tsx](./src/components/report/live-report-client.tsx)).
+- **Documentation**: [PDF_REPORT_ARCHITECTURE.md](./PDF_REPORT_ARCHITECTURE.md), [PDF_DESIGN_GUIDELINES.md](./PDF_DESIGN_GUIDELINES.md), [PDF_API_DOCUMENTATION.md](./PDF_API_DOCUMENTATION.md).
 
-## Pending Manual Action
-- Run [005_m4_ai_columns.sql](./supabase/migrations/005_m4_ai_columns.sql) in **Supabase Dashboard → SQL Editor**, then verify a live scan-to-AI report on `/`.
+## Verified Checks (M5)
+- `npm test` (`vitest run`): **24/24 passed** (including 3 PDF generator tests in [tests/pdf/generator.test.ts](./tests/pdf/generator.test.ts)).
+- `npm run typecheck`, `npm run lint`, `npm run build`: **Passed** (0 errors).
+- Live `GET /api/reports/0673fd96-51d5-4f36-8c6c-051167462c3d/pdf`: **200 OK**, valid `%PDF-` multi-page document; invalid UUID → **400**; missing report → **404**.
