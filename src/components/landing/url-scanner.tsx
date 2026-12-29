@@ -85,7 +85,7 @@ export function UrlScanner() {
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Sparkles className="h-4 w-4 text-purple-400" />
-          Interactive demo preview (M1)
+          Real-time PageSpeed, SEO &amp; Security audit
         </span>
       </div>
     </div>

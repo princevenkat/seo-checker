@@ -81,6 +81,19 @@ export interface AiRecommendationRow {
   priority_order: number;
   prompt_tokens: number;
   completion_tokens: number;
+  category: AuditCategory | null;
+  priority: "Critical" | "High" | "Medium" | "Low" | null;
+  title: string | null;
+  why_it_matters: string | null;
+  implementation_steps: string[];
+  expected_benefit: string | null;
+  estimated_effort: string | null;
+  technical_complexity: string | null;
+  requires_developer: boolean;
+  roadmap_phase: "immediate" | "this_week" | "long_term" | null;
+  prompt_version: string;
+  generation_status: "completed" | "failed" | "skipped";
+  error_message: string | null;
   created_at: string;
 }
 
@@ -117,6 +130,9 @@ export interface SiteSettingsRow {
   daily_scan_limit: number;
   whatsapp_number: string;
   company_email: string;
+  gemini_model: string;
+  daily_ai_limit: number;
+  ai_prompt_version: string;
   updated_by: string | null;
   updated_at: string;
 }

@@ -1,7 +1,7 @@
 # SiteCheck AI — Project Progress Tracker
 
-**Current Phase**: M2 — Supabase Backend & Database Integration (Code Complete — Pending Live DB Credentials & Migration Execution)  
-**Next Milestone**: Live M2 DB Verification → M3 — Website Scanning Engine (SSRF-Safe)
+**Current Phase**: M4 — Gemini AI Recommendations Engine (**Code Complete — Pending `005_m4_ai_columns.sql` & Live Verification**)  
+**Next Milestone**: Apply `005_m4_ai_columns.sql` → M8 PDF Reports & M9 Final Hardening
 
 ---
 
@@ -11,41 +11,25 @@
 |---|---|---|---|
 | **M0** | Architecture, Documentation & Env Scaffolding | **Completed** | Docs & `.env.example` created |
 | **M1** | Project Setup & Public Landing Page + 5 Frontend Routes | **Completed** | `typecheck`, `lint`, `next build` passed |
-| **M2** | Supabase Integration & Database | **Code Complete (Pending Live DB)** | `typecheck`, `lint`, `next build` passed; live DB/Auth test pending `.env.local` |
-| **M3** | Website Scanning Engine (SSRF-Safe) | Pending | SSRF tests, scorer tests, live scan |
-| **M4** | Audit Results Dashboard (`/report/[id]`) | Pending | Real report UI, Top-5 issues |
-| **M5** | Gemini AI Recommendations | Pending | Grounded JSON, usage logging |
-| **M6** | Lead Generation & Contact Integration | **Included in M2** | `/contact` wired to `POST /api/leads` |
-| **M7** | Admin Dashboard (`/admin/*`) | **Included in M2** | Auth guard, CRM, settings wired to Supabase |
+| **M2** | Supabase Integration & Database | **Completed** | Live DB, RLS, Auth, Leads, Settings & `next build` passed |
+| **M3** | Website Scanning Engine (SSRF-Safe) | **Completed** | 14 Vitest tests, `typecheck`, `lint`, `next build` passed |
+| **M4** | Gemini AI Recommendations Engine | **Code Complete (Pending `005` Migration)** | 21 Vitest tests, `typecheck`, `lint`, `next build` passed |
+| **M5–M7** | Report UI, Lead Capture & Admin Console | **Completed** | Integrated in M2–M4 |
 | **M8** | PDF Reports & SaaS Readiness | Pending | PDF export, SaaS schema types |
 | **M9** | Security Hardening, Testing & Deployment | Pending | Full test suite, bundle audit |
 
 ---
 
-## Completed Work (M2)
-- **Supabase Clients & Typed Env Validation**:
-  - [src/lib/env.ts](./src/lib/env.ts), [src/lib/supabase/client.ts](./src/lib/supabase/client.ts), [src/lib/supabase/server.ts](./src/lib/supabase/server.ts), [src/lib/supabase/admin.ts](./src/lib/supabase/admin.ts), and [src/types/database.ts](./src/types/database.ts).
-- **SQL Migrations & RLS**:
-  - [001_initial_schema.sql](./supabase/migrations/001_initial_schema.sql) (`admin_users`, `websites`, `audit_reports`, `audit_issues`, `ai_recommendations`, `leads`, `scan_usage`, `site_settings`).
-  - [002_rls_policies.sql](./supabase/migrations/002_rls_policies.sql) (`is_active_admin()` helper + RLS policies on all 8 tables).
-  - [003_seed_settings.sql](./supabase/migrations/003_seed_settings.sql) (idempotent singleton `site_settings` row).
-- **Admin Authentication & Middleware**:
-  - [src/middleware.ts](./src/middleware.ts), [src/lib/auth/admin.ts](./src/lib/auth/admin.ts), [src/app/admin/login/page.tsx](./src/app/admin/login/page.tsx), [src/app/api/auth/logout/route.ts](./src/app/api/auth/logout/route.ts).
-- **Validated Backend API Endpoints**:
-  - [src/lib/validation/schemas.ts](./src/lib/validation/schemas.ts), [src/lib/security/rate-limit.ts](./src/lib/security/rate-limit.ts)
-  - Public: `GET /api/health`, `POST /api/leads`, `GET /api/settings`
-  - Admin-guarded (`401` if unauthenticated/unauthorized): `GET /api/admin/stats`, `GET /api/admin/leads`, `PATCH /api/admin/leads/[id]`, `GET/PATCH /api/admin/settings`, `GET /api/admin/audits`.
-- **Connected Frontend Pages**:
-  - `/contact` ([contact-form-client.tsx](./src/components/contact/contact-form-client.tsx)) now submits to `POST /api/leads`.
-  - `/admin` ([page.tsx](./src/app/admin/page.tsx) & [admin-dashboard-client.tsx](./src/components/admin/admin-dashboard-client.tsx)) protected by server-side `getAuthenticatedAdmin()` and connected to real Supabase stats, leads, settings, and logout.
+## Completed Work (M4)
+- **Gemini AI Engine (`@google/genai`, `gemini-helium`)**:
+  - [src/lib/ai/schemas.ts](./src/lib/ai/schemas.ts), [src/lib/ai/prompt.ts](./src/lib/ai/prompt.ts), [src/lib/ai/gemini.ts](./src/lib/ai/gemini.ts), [src/lib/ai/service.ts](./src/lib/ai/service.ts).
+  - Prompt-injection fencing (`<UNTRUSTED_AUDIT_FINDINGS_JSON>`), strict Zod validation, `related_issue_id` grounding check, token tracking, caching by `(reportId, promptVersion)`, and `429`/timeout handling.
+- **SQL Migration**: [005_m4_ai_columns.sql](./supabase/migrations/005_m4_ai_columns.sql).
+- **AI API Endpoints**: `POST /api/ai/recommendations`, `GET /api/ai/recommendations/[reportId]`, `POST /api/ai/recommendations/[reportId]/regenerate` (admin-only).
+- **Frontend & Admin Integration**:
+  - [src/components/report/ai-recommendations-section.tsx](./src/components/report/ai-recommendations-section.tsx) integrated into `/report/[id]` with AI Summary, Priority Recommendation Cards, 3-phase Roadmap, and Professional Services + WhatsApp CTA.
+  - [src/components/admin/admin-dashboard-client.tsx](./src/components/admin/admin-dashboard-client.tsx) updated with Gemini model selector, daily AI limit, daily usage, total generated, failed runs, token count, and prompt version.
+- **Documentation**: [GEMINI_INTEGRATION.md](./GEMINI_INTEGRATION.md), [AI_PROMPT_DESIGN.md](./AI_PROMPT_DESIGN.md), [AI_RECOMMENDATION_SCHEMA.md](./AI_RECOMMENDATION_SCHEMA.md), [AI_USAGE_AND_COST.md](./AI_USAGE_AND_COST.md), [AI_SECURITY.md](./AI_SECURITY.md).
 
-## Verified Checks (M2)
-- `npm run typecheck` (`tsc --noEmit`): **Passed** (0 errors).
-- `npm run lint` (`eslint`): **Passed** (0 errors).
-- `npm run build` (`next build`): **Passed** — all 16 app routes compiled cleanly.
-
-## Remaining Tasks (Before M3)
-1. Add `.env.local` (and Vercel Environment Variables) with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
-2. Run migrations `001`, `002`, and `003` in the Supabase SQL Editor.
-3. Create an admin user in Supabase Auth and insert their `auth_user_id` into `public.admin_users`.
-4. Verify live `GET /api/health`, `POST /api/leads`, `/admin/login`, lead status updates, and `site_settings` persistence.
+## Pending Manual Action
+- Run [005_m4_ai_columns.sql](./supabase/migrations/005_m4_ai_columns.sql) in **Supabase Dashboard → SQL Editor**, then verify a live scan-to-AI report on `/`.

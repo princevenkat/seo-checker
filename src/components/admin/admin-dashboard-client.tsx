@@ -34,6 +34,13 @@ interface DashboardStatsResponse {
     newEnquiries: number;
     totalSavedScans: number;
   };
+  aiStats?: {
+    dailyAiUsage: number;
+    totalRecommendations: number;
+    failedGenerations: number;
+    totalTokens: number;
+    lastGenerationStatus: string | null;
+  };
   recentLeads: LeadRow[];
   recentAudits: Pick<
     AuditReportRow,
@@ -69,6 +76,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
   const [dailyScanLimit, setDailyScanLimit] = React.useState("250");
   const [whatsappNumber, setWhatsappNumber] = React.useState("");
   const [companyEmail, setCompanyEmail] = React.useState("");
+  const [geminiModel, setGeminiModel] = React.useState("gemini-helium");
+  const [dailyAiLimit, setDailyAiLimit] = React.useState("150");
   const [savingSettings, setSavingSettings] = React.useState(false);
   const [settingsMessage, setSettingsMessage] = React.useState<string | null>(
     null
@@ -132,6 +141,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           setDailyScanLimit(String(json.settings.daily_scan_limit));
           setWhatsappNumber(json.settings.whatsapp_number);
           setCompanyEmail(json.settings.company_email);
+          setGeminiModel(json.settings.gemini_model || "gemini-helium");
+          setDailyAiLimit(String(json.settings.daily_ai_limit ?? 150));
         }
       })
       .catch((err: unknown) => {
@@ -204,6 +215,8 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           daily_scan_limit: Number(dailyScanLimit),
           whatsapp_number: whatsappNumber.trim(),
           company_email: companyEmail.trim(),
+          gemini_model: geminiModel,
+          daily_ai_limit: Number(dailyAiLimit),
         }),
       });
 
@@ -465,6 +478,43 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
+                  htmlFor="geminiModel"
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  Gemini Model
+                </label>
+                <select
+                  id="geminiModel"
+                  value={geminiModel}
+                  onChange={(e) => setGeminiModel(e.target.value)}
+                  className="flex h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="gemini-helium">gemini-helium</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-4-neon">gemini-4-neon</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="dailyAiLimit"
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  Daily AI Limit
+                </label>
+                <Input
+                  id="dailyAiLimit"
+                  type="number"
+                  min={1}
+                  max={50000}
+                  value={dailyAiLimit}
+                  onChange={(e) => setDailyAiLimit(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
                   htmlFor="whatsappNumber"
                   className="text-xs font-semibold text-slate-700"
                 >
@@ -524,6 +574,46 @@ export function AdminDashboardClient({ adminEmail }: { adminEmail: string }) {
           </form>
         </Card>
       </div>
+
+      {/* AI Usage & Telemetry */}
+      <Card className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Gemini AI Usage &amp; Controls
+          </h2>
+          <Badge variant="neutral">
+            Prompt {data?.settings?.ai_prompt_version ?? "v1.0.0"}
+          </Badge>
+        </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          {[
+            { label: "Daily AI Usage", val: data?.aiStats?.dailyAiUsage ?? 0 },
+            {
+              label: "Total Generated",
+              val: data?.aiStats?.totalRecommendations ?? 0,
+            },
+            { label: "Failed Runs", val: data?.aiStats?.failedGenerations ?? 0 },
+            {
+              label: "Total Tokens",
+              val: (data?.aiStats?.totalTokens ?? 0).toLocaleString(),
+            },
+            {
+              label: "Last Status",
+              val: data?.aiStats?.lastGenerationStatus ?? "None",
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
+            >
+              <p className="text-xs text-slate-500">{item.label}</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 capitalize">
+                {item.val}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       {/* Saved Audit Reports */}
       <Card className="p-6">

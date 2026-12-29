@@ -47,10 +47,18 @@ export const leadUpdateSchema = z.object({
   admin_notes: z.string().trim().max(2000).optional().nullable(),
 });
 
+export const ALLOWED_GEMINI_MODELS = [
+  "gemini-helium",
+  "gemini-3.5-flash-lite",
+  "gemini-4-neon",
+] as const;
+
 export const siteSettingsUpdateSchema = z.object({
   public_scanner_enabled: z.boolean(),
   ai_recommendations_enabled: z.boolean(),
   daily_scan_limit: z.number().int().min(1).max(100000),
   whatsapp_number: z.string().trim().max(40),
   company_email: z.string().trim().email("Company email must be valid.").max(200),
+  gemini_model: z.enum(ALLOWED_GEMINI_MODELS).optional(),
+  daily_ai_limit: z.number().int().min(1).max(50000).optional(),
 });

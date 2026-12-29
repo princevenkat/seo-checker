@@ -6,7 +6,10 @@ const publicEnvSchema = z.object({
     .url("NEXT_PUBLIC_SUPABASE_URL must be a valid Supabase URL."),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z
     .string()
-    .min(1, "NEXT_PUBLIC_SUPABASE_ANON_KEY or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required."),
+    .min(
+      1,
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required."
+    ),
 });
 
 const serverEnvSchema = publicEnvSchema.extend({
@@ -62,4 +65,42 @@ export function getServerEnv() {
   }
 
   return parsed.data;
+}
+
+export function getPageSpeedApiKey(): string {
+  if (typeof window !== "undefined") {
+    throw new Error(
+      "getPageSpeedApiKey() must never be called in client-side code."
+    );
+  }
+
+  const key =
+    process.env.PAGESPEED_API_KEY?.trim() ||
+    process.env.GOOGLE_PAGESPEED_API_KEY?.trim();
+
+  if (!key) {
+    throw new Error(
+      "PageSpeed Insights API key is not configured. Set PAGESPEED_API_KEY or GOOGLE_PAGESPEED_API_KEY on the server."
+    );
+  }
+
+  return key;
+}
+
+export function getGeminiConfig(): { apiKey: string; defaultModel: string } {
+  if (typeof window !== "undefined") {
+    throw new Error(
+      "getGeminiConfig() must never be called in client-side code."
+    );
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error(
+      "Gemini API key is not configured. Set GEMINI_API_KEY on the server."
+    );
+  }
+
+  const defaultModel = process.env.GEMINI_MODEL?.trim() || "gemini-helium";
+  return { apiKey, defaultModel };
 }
