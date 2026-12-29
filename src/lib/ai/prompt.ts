@@ -32,7 +32,7 @@ export function buildAiAuditInput(
   >,
   issues: AuditIssueRow[]
 ): string {
-  const sanitizedIssues = issues.slice(0, 12).map((issue) => ({
+  const sanitizedIssues = issues.slice(0, 6).map((issue) => ({
     issue_id: issue.id,
     rule_id: issue.rule_id,
     category: issue.category,

@@ -102,7 +102,7 @@ export async function generateRecommendationsWithGemini(params: {
         store: false,
         generation_config: {
           temperature: 0.2,
-          max_output_tokens: 4096,
+          max_output_tokens: 8192,
         },
         response_format: {
           type: "text",
@@ -127,9 +127,14 @@ export async function generateRecommendationsWithGemini(params: {
         );
       }
 
+      const cleanedText = rawText
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+
       let rawJson: unknown;
       try {
-        rawJson = JSON.parse(rawText);
+        rawJson = JSON.parse(cleanedText);
       } catch {
         throw new GeminiGenerationError(
           "Gemini returned invalid JSON output.",
