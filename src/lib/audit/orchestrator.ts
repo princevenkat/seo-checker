@@ -12,7 +12,6 @@ import {
   computeAuditScores,
   rankAndDeduplicateIssues,
 } from "@/lib/audit/scorer";
-import { getOrGenerateAiRecommendations } from "@/lib/ai/service";
 import type {
   HtmlAuditResult,
   PageSpeedAuditResult,
@@ -220,13 +219,6 @@ export async function runWebsiteScan(params: {
         status: "success",
       }),
     ]);
-
-    // 6. Trigger Gemini AI Recommendations (non-blocking for scan success)
-    try {
-      await getOrGenerateAiRecommendations({ reportId: auditId });
-    } catch {
-      // Scan report remains available even if AI generation fails
-    }
 
     return {
       auditId,

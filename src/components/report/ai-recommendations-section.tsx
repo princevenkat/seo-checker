@@ -59,13 +59,40 @@ export function AiRecommendationsSection({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ])
-      .then(([aiData, settingsData]) => {
+      .then(async ([aiData, settingsData]) => {
         if (!active) return;
-        setRecs(aiData.recommendations ?? []);
+        const existingRecs = aiData.recommendations ?? [];
+        setRecs(existingRecs);
         setHeadline(aiData.summaryHeadline ?? null);
         setOverview(aiData.summaryOverview ?? null);
         if (settingsData?.settings?.whatsapp_number) {
           setWhatsappNumber(settingsData.settings.whatsapp_number);
+        }
+
+        // Auto-generate AI recommendations in a separate request if none exist yet
+        if (existingRecs.length === 0 && hasIssues) {
+          setGenerating(true);
+          try {
+            const genRes = await fetch("/api/ai/recommendations", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reportId: auditId }),
+            });
+            const genText = await genRes.text();
+            const genData = JSON.parse(genText);
+            if (!active) return;
+            if (genRes.ok && genData.recommendations) {
+              setRecs(genData.recommendations);
+              setHeadline(genData.summaryHeadline ?? null);
+              setOverview(genData.summaryOverview ?? null);
+            } else if (genRes.status !== 403) {
+              setError(genData.error || "Unable to generate AI recommendations.");
+            }
+          } catch {
+            if (active) setError("Unable to generate AI recommendations.");
+          } finally {
+            if (active) setGenerating(false);
+          }
         }
       })
       .catch(() => {
@@ -78,7 +105,7 @@ export function AiRecommendationsSection({
     return () => {
       active = false;
     };
-  }, [auditId]);
+  }, [auditId, hasIssues]);
 
   async function handleGenerate() {
     setGenerating(true);

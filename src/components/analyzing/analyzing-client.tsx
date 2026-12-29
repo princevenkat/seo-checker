@@ -82,10 +82,17 @@ export function AnalyzingClient() {
       body: JSON.stringify({ url: targetUrl }),
     })
       .then(async (res) => {
-        const data = (await res.json()) as {
-          auditId?: string;
-          error?: string;
-        };
+        const text = await res.text();
+        let data: { auditId?: string; error?: string } = {};
+        try {
+          data = JSON.parse(text) as { auditId?: string; error?: string };
+        } catch {
+          throw new Error(
+            res.status === 504
+              ? "The target website took too long to respond. Please try again."
+              : `Scan service returned an unexpected response (HTTP ${res.status}).`
+          );
+        }
 
         if (!res.ok || !data.auditId) {
           throw new Error(data.error || "Unable to complete website scan.");
