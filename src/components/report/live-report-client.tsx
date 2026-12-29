@@ -158,7 +158,26 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
       speedIndexMs?: number | null;
       ttfbMs?: number | null;
     } | null;
+    desktopLabMetrics?: {
+      lcpMs?: number | null;
+      fcpMs?: number | null;
+      cls?: number | null;
+      tbtMs?: number | null;
+      speedIndexMs?: number | null;
+      ttfbMs?: number | null;
+    } | null;
   };
+
+  const hasAnyMetric = (m?: { lcpMs?: number | null; fcpMs?: number | null } | null) =>
+    Boolean(m && (typeof m.lcpMs === "number" || typeof m.fcpMs === "number"));
+
+  const activeLabMetrics = hasAnyMetric(telemetry.mobileLabMetrics)
+    ? { title: "Mobile Lighthouse Lab Metrics", metrics: telemetry.mobileLabMetrics! }
+    : hasAnyMetric(telemetry.desktopLabMetrics)
+      ? { title: "Desktop Lighthouse Lab Metrics", metrics: telemetry.desktopLabMetrics! }
+      : telemetry.mobileLabMetrics
+        ? { title: "Mobile Lighthouse Lab Metrics", metrics: telemetry.mobileLabMetrics }
+        : null;
 
   const topIssues = issues.filter((i) => i.is_top_issue);
   const displayedIssues = showAllIssues
@@ -326,31 +345,31 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
       </div>
 
       {/* Lighthouse Lab Metrics */}
-      {telemetry.mobileLabMetrics && (
+      {activeLabMetrics && (
         <Card className="p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <h2 className="text-base font-semibold text-slate-900">
-              Mobile Lighthouse Lab Metrics
+              {activeLabMetrics.title}
             </h2>
             <Badge variant="neutral">Lab Simulation (Not CrUX Field Data)</Badge>
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {[
-              { label: "LCP", val: formatMs(telemetry.mobileLabMetrics.lcpMs) },
-              { label: "FCP", val: formatMs(telemetry.mobileLabMetrics.fcpMs) },
+              { label: "LCP", val: formatMs(activeLabMetrics.metrics.lcpMs) },
+              { label: "FCP", val: formatMs(activeLabMetrics.metrics.fcpMs) },
               {
                 label: "CLS",
                 val:
-                  typeof telemetry.mobileLabMetrics.cls === "number"
-                    ? String(telemetry.mobileLabMetrics.cls)
+                  typeof activeLabMetrics.metrics.cls === "number"
+                    ? String(activeLabMetrics.metrics.cls)
                     : "Unavailable",
               },
-              { label: "TBT", val: formatMs(telemetry.mobileLabMetrics.tbtMs) },
+              { label: "TBT", val: formatMs(activeLabMetrics.metrics.tbtMs) },
               {
                 label: "Speed Index",
-                val: formatMs(telemetry.mobileLabMetrics.speedIndexMs),
+                val: formatMs(activeLabMetrics.metrics.speedIndexMs),
               },
-              { label: "TTFB", val: formatMs(telemetry.mobileLabMetrics.ttfbMs) },
+              { label: "TTFB", val: formatMs(activeLabMetrics.metrics.ttfbMs) },
             ].map((m) => (
               <div
                 key={m.label}

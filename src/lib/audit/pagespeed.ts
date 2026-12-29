@@ -184,9 +184,10 @@ async function fetchPsiStrategy(
     key: apiKey,
   });
   params.append("category", "performance");
-  params.append("category", "seo");
-  params.append("category", "accessibility");
-  params.append("category", "best-practices");
+  if (strategy === "mobile") {
+    params.append("category", "seo");
+    params.append("category", "accessibility");
+  }
 
   const requestUrl = `${PSI_ENDPOINT}?${params.toString()}`;
 
