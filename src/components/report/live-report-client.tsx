@@ -292,7 +292,7 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
               </Button>
             </Link>
             <Link
-              href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(report.id)}`}
+              href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(report.id)}&source=report_page`}
             >
               <Button variant="primary" size="md">
                 Request Professional Help
@@ -563,6 +563,13 @@ export function LiveReportClient({ auditId }: { auditId: string }) {
                       <p className="mt-1 text-sm text-slate-800 font-medium leading-relaxed">
                         {recommendedFix}
                       </p>
+                      <Link
+                        href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(report.id)}&issueId=${encodeURIComponent(issue.id)}&source=report_page`}
+                        className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-700 print:hidden"
+                      >
+                        Fix this issue with our team
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
                     </div>
                   </div>
                 </Card>

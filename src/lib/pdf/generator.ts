@@ -951,6 +951,43 @@ export async function generateAuditPdfBuffer(
     }
 
     // =========================================================================
+    // PROFESSIONAL SERVICES CTA BLOCK
+    // =========================================================================
+    ensureSpace(doc, 95);
+    const ctaY = doc.y + 8;
+    const ctaUrl = `${branding.websiteUrl.replace(/\/$/, "")}/contact?url=${encodeURIComponent(
+      report.final_url || report.target_url
+    )}&auditId=${encodeURIComponent(report.id)}&source=pdf_report`;
+    doc
+      .roundedRect(48, ctaY, doc.page.width - 96, 78, 8)
+      .fillColor(COLORS.navy)
+      .fill();
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(12)
+      .fillColor(COLORS.white)
+      .text("Need Help Fixing These Issues?", 66, ctaY + 16);
+    doc
+      .font("Helvetica")
+      .fontSize(9.5)
+      .fillColor("#cbd5e1")
+      .text(
+        "Request a professional consultation with our web engineering team:",
+        66,
+        ctaY + 34,
+        { width: doc.page.width - 132 }
+      );
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(9)
+      .fillColor("#c4b5fd")
+      .text(sanitizePdfText(ctaUrl, 240), 66, ctaY + 50, {
+        width: doc.page.width - 132,
+        link: ctaUrl,
+        underline: true,
+      });
+
+    // =========================================================================
     // RUNNING HEADERS & FOOTERS ON CONTENT PAGES (PAGES 2..N)
     // =========================================================================
     const range = doc.bufferedPageRange();

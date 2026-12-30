@@ -5,6 +5,9 @@ import {
   checkSlidingWindowRateLimit,
   getClientIdentifier,
 } from "@/lib/security/rate-limit";
+import { computeLeadPriority } from "@/lib/leads/priority";
+import { sendNewLeadNotification } from "@/lib/leads/notifications";
+import type { LeadRow } from "@/types/database";
 
 export async function POST(request: NextRequest) {
   const clientIp = getClientIdentifier(request);
@@ -17,7 +20,8 @@ export async function POST(request: NextRequest) {
   if (!rate.allowed) {
     return NextResponse.json(
       {
-        error: "Too many consultation requests. Please wait a few minutes and try again.",
+        error:
+          "Too many consultation requests. Please wait a few minutes and try again.",
       },
       {
         status: 429,
@@ -49,13 +53,16 @@ export async function POST(request: NextRequest) {
 
   try {
     const supabase = createSupabaseAdminClient();
+    const normalizedEmail = parsed.data.email.toLowerCase();
 
     // Duplicate submission protection: reject identical email + website within 15 minutes
-    const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const fifteenMinutesAgo = new Date(
+      Date.now() - 15 * 60 * 1000
+    ).toISOString();
     const { data: existingLead } = await supabase
       .from("leads")
       .select("id")
-      .eq("email", parsed.data.email.toLowerCase())
+      .eq("email", normalizedEmail)
       .eq("website_url", parsed.data.websiteUrl)
       .gte("created_at", fifteenMinutesAgo)
       .limit(1)
@@ -71,31 +78,98 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase
+    // Verify auditReportId exists if supplied
+    let verifiedAuditId: string | null = null;
+    if (parsed.data.auditReportId) {
+      const { data: auditExists } = await supabase
+        .from("audit_reports")
+        .select("id")
+        .eq("id", parsed.data.auditReportId)
+        .maybeSingle();
+      if (auditExists) {
+        verifiedAuditId = auditExists.id;
+      }
+    }
+
+    const priority = computeLeadPriority({
+      requestedService: parsed.data.requiredService,
+      requestedCallback: parsed.data.requestedCallback,
+      selectedIssuesCount: parsed.data.selectedIssues.length,
+      businessName: parsed.data.businessName,
+      email: normalizedEmail,
+      whatsappNumber: parsed.data.whatsappNumber,
+    });
+
+    const businessName =
+      parsed.data.businessName.trim() ||
+      new URL(parsed.data.websiteUrl).hostname.replace(/^www\./, "");
+
+    const initialHistory = [
+      {
+        at: new Date().toISOString(),
+        by: "system",
+        type: "note",
+        note: `Lead submitted via ${parsed.data.leadSource} (${priority.label} priority: ${priority.score}/100).`,
+      },
+    ];
+
+    const { data: createdLead, error } = await supabase
       .from("leads")
       .insert({
-        audit_report_id: parsed.data.auditReportId ?? null,
+        audit_report_id: verifiedAuditId,
         customer_name: parsed.data.fullName,
-        business_name: parsed.data.businessName,
+        business_name: businessName,
         website_url: parsed.data.websiteUrl,
-        email: parsed.data.email.toLowerCase(),
+        email: normalizedEmail,
         whatsapp_number: parsed.data.whatsappNumber,
         requested_service: parsed.data.requiredService,
         message: parsed.data.message,
         lead_status: "New",
+        preferred_contact_method: parsed.data.preferredContactMethod,
+        requested_callback: parsed.data.requestedCallback,
+        selected_issues: parsed.data.selectedIssues,
+        lead_source: parsed.data.leadSource,
+        priority_score: priority.score,
+        priority_label: priority.label,
+        priority_reason: priority.reason,
+        contact_history: initialHistory,
       })
-      .select("id, created_at")
-      .single();
+      .select("*")
+      .single<LeadRow>();
 
-    if (error) {
+    if (error || !createdLead) {
       return NextResponse.json(
         { error: "Unable to save your consultation request right now." },
         { status: 500 }
       );
     }
 
+    // Non-blocking admin email notification
+    try {
+      const { data: settings } = await supabase
+        .from("site_settings")
+        .select("company_email")
+        .eq("id", 1)
+        .maybeSingle();
+
+      await sendNewLeadNotification({
+        lead: createdLead,
+        recipientEmail: settings?.company_email,
+      });
+    } catch {
+      // Never fail lead submission if email notification fails
+    }
+
     return NextResponse.json(
-      { ok: true, leadId: data.id, createdAt: data.created_at },
+      {
+        ok: true,
+        leadId: createdLead.id,
+        createdAt: createdLead.created_at,
+        priority: {
+          score: createdLead.priority_score,
+          label: createdLead.priority_label,
+        },
+      },
       { status: 201 }
     );
   } catch {

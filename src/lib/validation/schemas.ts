@@ -14,14 +14,37 @@ export const REQUESTED_SERVICES = [
 export const LEAD_STATUSES = [
   "New",
   "Contacted",
-  "In Progress",
-  "Converted",
-  "Closed",
+  "Qualified",
+  "Proposal Sent",
+  "Won",
+  "Lost",
 ] as const;
+
+export const PREFERRED_CONTACT_METHODS = [
+  "Any",
+  "WhatsApp",
+  "Email",
+  "Phone Call",
+] as const;
+
+export const LEAD_SOURCES = [
+  "contact_page",
+  "report_page",
+  "ai_recommendation",
+  "pdf_report",
+  "homepage",
+] as const;
+
+export const selectedLeadIssueSchema = z.object({
+  id: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(200),
+  severity: z.string().trim().min(1).max(40),
+  category: z.string().trim().min(1).max(40),
+});
 
 export const leadSubmitSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120),
-  businessName: z.string().trim().min(2, "Business name must be at least 2 characters.").max(160),
+  businessName: z.string().trim().max(160).optional().default(""),
   websiteUrl: z
     .string()
     .trim()
@@ -36,15 +59,22 @@ export const leadSubmitSchema = z.object({
       }
     }, "Please provide a valid website URL."),
   email: z.string().trim().email("Please provide a valid email address.").max(200),
-  whatsappNumber: z.string().trim().min(7, "Please provide a valid WhatsApp number.").max(40),
+  whatsappNumber: z.string().trim().min(7, "Please provide a valid phone or WhatsApp number.").max(40),
   requiredService: z.enum(REQUESTED_SERVICES),
-  message: z.string().trim().min(10, "Message must be at least 10 characters.").max(2000),
+  message: z.string().trim().min(10, "Please share at least 10 characters about your project.").max(2000),
   auditReportId: z.string().uuid().optional().nullable(),
+  preferredContactMethod: z.enum(PREFERRED_CONTACT_METHODS).optional().default("Any"),
+  requestedCallback: z.boolean().optional().default(false),
+  selectedIssues: z.array(selectedLeadIssueSchema).max(10).optional().default([]),
+  leadSource: z.enum(LEAD_SOURCES).optional().default("contact_page"),
 });
 
 export const leadUpdateSchema = z.object({
-  lead_status: z.enum(LEAD_STATUSES),
+  lead_status: z.enum(LEAD_STATUSES).optional(),
   admin_notes: z.string().trim().max(2000).optional().nullable(),
+  next_follow_up_at: z.string().datetime({ offset: true }).optional().nullable(),
+  contact_note: z.string().trim().max(500).optional(),
+  contact_type: z.enum(["status_change", "note", "call", "email", "whatsapp"]).optional(),
 });
 
 export const ALLOWED_GEMINI_MODELS = [

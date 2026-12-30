@@ -19,6 +19,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { buildWhatsAppEnquiryUrl } from "@/lib/leads/whatsapp";
 import { cn } from "@/lib/utils";
 import type { AiRecommendationRow } from "@/types/database";
 
@@ -144,12 +145,12 @@ export function AiRecommendationsSection({
     }
   }
 
-  const cleanWa = whatsappNumber.replace(/[^\d]/g, "");
-  const whatsappHref = cleanWa
-    ? `https://wa.me/${cleanWa}?text=${encodeURIComponent(
-        `Hi! I would like help fixing issues found in my SiteCheck AI audit for ${scannedUrl}`
-      )}`
-    : `/contact?channel=whatsapp&url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(auditId)}`;
+  const waLink = buildWhatsAppEnquiryUrl({
+    whatsappNumber,
+    websiteUrl: scannedUrl,
+    reportId: auditId,
+    importantIssues: recs.slice(0, 3).map((r) => r.title || r.recommended_fix),
+  });
 
   const roadmapGroups = [
     {
@@ -467,6 +468,15 @@ export function AiRecommendationsSection({
                             ))}
                           </ol>
                         )}
+                      <div className="pt-2">
+                        <Link
+                          href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(auditId)}&source=ai_recommendation${rec.audit_issue_id ? `&issueId=${encodeURIComponent(rec.audit_issue_id)}` : ""}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-600 hover:text-violet-700"
+                        >
+                          Request help for this fix
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -489,7 +499,7 @@ export function AiRecommendationsSection({
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full lg:w-auto">
           <Link
-            href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(auditId)}`}
+            href={`/contact?url=${encodeURIComponent(scannedUrl)}&auditId=${encodeURIComponent(auditId)}&source=report_page`}
           >
             <Button variant="primary" size="lg" className="w-full sm:w-auto">
               Request Professional Help
@@ -497,9 +507,9 @@ export function AiRecommendationsSection({
             </Button>
           </Link>
           <a
-            href={whatsappHref}
-            target={cleanWa ? "_blank" : undefined}
-            rel={cleanWa ? "noopener noreferrer" : undefined}
+            href={waLink.href}
+            target={waLink.isDirectWhatsApp ? "_blank" : undefined}
+            rel={waLink.isDirectWhatsApp ? "noopener noreferrer" : undefined}
           >
             <Button variant="secondary" size="lg" className="w-full sm:w-auto">
               <MessageCircle className="h-4 w-4 text-emerald-400" />

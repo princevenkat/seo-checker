@@ -1,9 +1,32 @@
 export type LeadStatus =
   | "New"
   | "Contacted"
-  | "In Progress"
-  | "Converted"
-  | "Closed";
+  | "Qualified"
+  | "Proposal Sent"
+  | "Won"
+  | "Lost";
+
+export type PreferredContactMethod =
+  | "Email"
+  | "WhatsApp"
+  | "Phone Call"
+  | "Any";
+
+export type LeadPriorityLabel = "High" | "Medium" | "Low";
+
+export interface SelectedLeadIssue {
+  id: string;
+  title: string;
+  severity: string;
+  category: string;
+}
+
+export interface LeadContactEvent {
+  at: string;
+  by: string;
+  type: "status_change" | "note" | "call" | "email" | "whatsapp";
+  note: string;
+}
 
 export type IssueSeverity = "critical" | "high" | "medium" | "low";
 export type AuditCategory =
@@ -109,6 +132,16 @@ export interface LeadRow {
   message: string;
   lead_status: LeadStatus;
   admin_notes: string | null;
+  preferred_contact_method: PreferredContactMethod;
+  requested_callback: boolean;
+  selected_issues: SelectedLeadIssue[];
+  lead_source: string;
+  priority_score: number;
+  priority_label: LeadPriorityLabel;
+  priority_reason: string | null;
+  next_follow_up_at: string | null;
+  contact_history: LeadContactEvent[];
+  notification_sent_at: string | null;
   created_at: string;
   updated_at: string;
 }

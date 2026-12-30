@@ -12,10 +12,8 @@ export async function GET() {
     startOfDay.setUTCHours(0, 0, 0, 0);
 
     const [
-      totalLeadsRes,
-      newLeadsRes,
+      allLeadsRes,
       totalScansRes,
-      recentLeadsRes,
       recentAuditsRes,
       settingsRes,
       aiCompletedRes,
@@ -24,19 +22,14 @@ export async function GET() {
       aiTokensRes,
       aiLatestRes,
     ] = await Promise.all([
-      supabase.from("leads").select("id", { count: "exact", head: true }),
-      supabase
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq("lead_status", "New"),
-      supabase
-        .from("audit_reports")
-        .select("id", { count: "exact", head: true }),
       supabase
         .from("leads")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(20),
+        .limit(500),
+      supabase
+        .from("audit_reports")
+        .select("id", { count: "exact", head: true }),
       supabase
         .from("audit_reports")
         .select("id, target_url, scan_status, overall_score, created_at")
@@ -69,6 +62,48 @@ export async function GET() {
         .maybeSingle(),
     ]);
 
+    const allLeads = allLeadsRes.data ?? [];
+    const totalLeads = allLeads.length;
+    const totalSavedScans = totalScansRes.count ?? 0;
+    const newEnquiries = allLeads.filter((l) => l.lead_status === "New").length;
+    const qualifiedLeads = allLeads.filter(
+      (l) => l.lead_status === "Qualified" || l.lead_status === "Proposal Sent"
+    ).length;
+    const wonProjects = allLeads.filter((l) => l.lead_status === "Won").length;
+    const conversionRate =
+      totalSavedScans > 0
+        ? Number(((totalLeads / totalSavedScans) * 100).toFixed(1))
+        : 0;
+
+    // Lead source distribution
+    const sourceMap = new Map<string, number>();
+    for (const l of allLeads) {
+      const src = l.lead_source || "contact_page";
+      sourceMap.set(src, (sourceMap.get(src) ?? 0) + 1);
+    }
+    const leadSourceDistribution = [...sourceMap.entries()].map(
+      ([source, count]) => ({ source, count })
+    );
+
+    // Monthly enquiry trends (last 6 months)
+    const monthMap = new Map<string, number>();
+    for (let i = 5; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() - i);
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      monthMap.set(key, 0);
+    }
+    for (const l of allLeads) {
+      const key = String(l.created_at).slice(0, 7);
+      if (monthMap.has(key)) {
+        monthMap.set(key, (monthMap.get(key) ?? 0) + 1);
+      }
+    }
+    const monthlyEnquiryTrends = [...monthMap.entries()].map(
+      ([month, count]) => ({ month, count })
+    );
+
     const totalTokens = (aiTokensRes.data ?? []).reduce(
       (sum, row) =>
         sum + (row.prompt_tokens ?? 0) + (row.completion_tokens ?? 0),
@@ -77,9 +112,16 @@ export async function GET() {
 
     return NextResponse.json({
       stats: {
-        totalLeads: totalLeadsRes.count ?? 0,
-        newEnquiries: newLeadsRes.count ?? 0,
-        totalSavedScans: totalScansRes.count ?? 0,
+        totalLeads,
+        newEnquiries,
+        qualifiedLeads,
+        wonProjects,
+        totalSavedScans,
+        conversionRate,
+      },
+      analytics: {
+        leadSourceDistribution,
+        monthlyEnquiryTrends,
       },
       aiStats: {
         dailyAiUsage: aiDailyRes.count ?? 0,
@@ -88,7 +130,7 @@ export async function GET() {
         totalTokens,
         lastGenerationStatus: aiLatestRes.data?.generation_status ?? null,
       },
-      recentLeads: recentLeadsRes.data ?? [],
+      recentLeads: allLeads.slice(0, 20),
       recentAudits: recentAuditsRes.data ?? [],
       settings: settingsRes.data ?? null,
     });

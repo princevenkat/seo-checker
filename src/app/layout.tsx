@@ -12,7 +12,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://sitecheck.ai";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "SiteCheck AI — Your Website. Under the Microscope.",
     template: "%s | SiteCheck AI",

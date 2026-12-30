@@ -14,8 +14,8 @@ const FAQS = [
     a: "No. Public website scans require zero signup or code installation. Simply enter your URL to inspect your site and review your prioritized top 5 issues.",
   },
   {
-    q: "Are the results in this M1 preview from a live scan?",
-    a: "This M1 release demonstrates the complete frontend experience using clearly labelled sample audit data. Real-time PageSpeed Insights, security header checks, and Gemini AI analysis will connect in upcoming milestones.",
+    q: "How does the live website audit work?",
+    a: "When you enter a public URL, SiteCheck AI runs Google PageSpeed Insights (mobile and desktop), HTML SEO/mobile/UX checks, and HTTP security header checks, then uses Gemini AI to explain and prioritize the verified findings. You can also view our labelled Sample Report anytime.",
   },
   {
     q: "Can your team fix the issues found in my audit?",
